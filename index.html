@@ -39,6 +39,30 @@
   --danger:#E5675C; --danger-ink:#1A0F0E; --stop:#F0EAE0; --stop-ink:#191714;
   --shadow:none; color-scheme:dark;
 }
+/* ---- Julemodus: bare farger og pynt, ingen endring i funksjon eller data ---- */
+:root{--pine:#3F7D58;--flake:#B9C6D3}
+:root[data-skin="jul"]{
+  --bg:#FBF5EC; --surface:#FFFDF8; --surface2:#F1E6D8; --text:#26211E; --muted:#6A5F55;
+  --line:#E5D6C3; --accent:#B3262E; --accent-ink:#FFFFFF; --accent-soft:#F7DEDC; --pine:#2F6B4F; --flake:#B9C6D3;
+}
+@media (prefers-color-scheme:dark){
+  :root[data-skin="jul"]:not([data-theme="light"]){
+    --bg:#14201B; --surface:#1D2B25; --surface2:#273830; --text:#F2EDE3; --muted:#B9B3A6;
+    --line:#34463D; --accent:#E8696E; --accent-ink:#1A0F10; --accent-soft:#3A2426; --pine:#7FC29B; --flake:#FFFFFF;
+  }
+}
+:root[data-skin="jul"][data-theme="dark"]{
+  --bg:#14201B; --surface:#1D2B25; --surface2:#273830; --text:#F2EDE3; --muted:#B9B3A6;
+  --line:#34463D; --accent:#E8696E; --accent-ink:#1A0F10; --accent-soft:#3A2426; --pine:#7FC29B; --flake:#FFFFFF;
+}
+:root[data-skin="jul"] h2{color:var(--pine)}
+.julline{display:inline-flex;align-items:center;gap:6px;margin-top:6px;color:var(--pine);font-weight:700;font-size:15px}
+.julline svg{width:18px;height:18px}
+#snow{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+#snow i{position:absolute;top:-12px;border-radius:50%;background:var(--flake);animation:snowfall linear infinite}
+@keyframes snowfall{to{transform:translate3d(40px,105vh,0)}}
+main{position:relative;z-index:1}
+
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text)}
 body{font:17px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
@@ -382,7 +406,45 @@ const hasDemo = () => state.entries.some(e => e.demo) || state.notes.some(n => n
 /* ========== UI-tilstand ========== */
 const ui = { tab: 'timer', view: 'week', weekStart: mondayOf(today()), month: { y: today().getFullYear(), m: today().getMonth() }, client: '', period: 'all', search: '', csvScope: 'week', csvClient: '' };
 
-function setTheme() { document.documentElement.dataset.theme = state.settings.theme || 'auto'; }
+/* Julemodus: 'auto' = 1. desember–6. januar, 'on' = alltid, 'off' = aldri. Påvirker bare utseendet. */
+function julActive() {
+  const v = state.settings.jul || 'auto';
+  if (v === 'on') return true;
+  if (v === 'off') return false;
+  const d = today();
+  return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
+}
+function drawSnow(on) {
+  let s = document.getElementById('snow');
+  const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!on || reduced || state.settings.snow === false) { if (s) s.remove(); return; }
+  if (s) return;
+  s = document.createElement('div');
+  s.id = 'snow';
+  s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = Array.from({ length: 28 }, (_, i) => {
+    const size = 3 + (i % 3) * 2;
+    return `<i style="left:${(i * 37) % 100}%;width:${size}px;height:${size}px;opacity:${(0.35 + (i % 4) * 0.15).toFixed(2)};animation-duration:${9 + (i * 7) % 9}s;animation-delay:-${((i * 1.7) % 12).toFixed(1)}s"></i>`;
+  }).join('');
+  document.body.prepend(s);
+}
+function julLine() {
+  if (!julActive()) return '';
+  const d = today(), m = d.getMonth(), day = d.getDate();
+  let t = '';
+  if (m === 11 && day < 24) t = `${24 - day} ${24 - day === 1 ? 'dag' : 'dager'} til julaften`;
+  else if (m === 11 && day <= 26) t = 'God jul!';
+  else if (m === 11 || (m === 0 && day <= 6)) t = 'Godt nytt år!';
+  if (!t) return '';
+  return `<div><span class="julline"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l5 7h-3l4 6H6l4-6H7z"/><path d="M12 16v5"/></svg>${t}</span></div>`;
+}
+function setTheme() {
+  const root = document.documentElement;
+  root.dataset.theme = state.settings.theme || 'auto';
+  const jul = julActive();
+  if (jul) root.dataset.skin = 'jul'; else delete root.dataset.skin;
+  drawSnow(jul);
+}
 
 /* ========== Render ========== */
 function render() {
@@ -471,7 +533,7 @@ function renderWeek() {
   const range = ws.getFullYear() === we.getFullYear() ? `${fmtShort(ws)} – ${fmtShort(we)} ${we.getFullYear()}` : `${fmtShort(ws)} ${ws.getFullYear()} – ${fmtShort(we)} ${we.getFullYear()}`;
   let h = `<div><div class="periodhead">
       <button class="btn iconbtn" data-act="prevWeek" aria-label="Forrige uke">${UI.left}</button>
-      <div><div class="title num">Uke ${wk.week}</div><div class="sub num">${range}</div></div>
+      <div><div class="title num">Uke ${wk.week}</div><div class="sub num">${range}</div>${julLine()}</div>
       <button class="btn iconbtn" data-act="nextWeek" aria-label="Neste uke">${UI.right}</button></div>
       <div class="todaybtn"><button class="btn ${isCur ? 'ghost' : 'primary'}" data-act="today" ${isCur ? 'aria-disabled="true"' : ''}>I dag</button></div></div>`;
   h += banners();
@@ -588,7 +650,11 @@ function renderSettings() {
         <div class="hint">Vises som en fremdriftsring i ukevisningen. Tomt felt = av.</div></div></div>
 
     <div class="card stack"><h2 style="margin:0">Utseende</h2>
-      <div class="seg" role="group" aria-label="Tema">${[['auto', 'Automatisk'], ['light', 'Lys'], ['dark', 'Mørk']].map(([v, t]) => `<button data-act="theme" data-v="${v}" aria-pressed="${(s.theme || 'auto') === v}">${t}</button>`).join('')}</div></div>
+      <div class="seg" role="group" aria-label="Tema">${[['auto', 'Automatisk'], ['light', 'Lys'], ['dark', 'Mørk']].map(([v, t]) => `<button data-act="theme" data-v="${v}" aria-pressed="${(s.theme || 'auto') === v}">${t}</button>`).join('')}</div>
+      <div><span style="display:block;font-weight:700;margin-bottom:6px" id="julLbl">Julemodus</span>
+        <div class="seg" role="group" aria-labelledby="julLbl">${[['auto', 'Automatisk'], ['on', 'På'], ['off', 'Av']].map(([v, t]) => `<button data-act="jul" data-v="${v}" aria-pressed="${(s.jul || 'auto') === v}">${t}</button>`).join('')}</div>
+        <div class="hint">Automatisk = julefarger og snø fra 1. desember til 6. januar. Bare utseendet endres, alle timer og notater er uendret.</div></div>
+      ${julActive() ? `<div class="seg" role="group" aria-label="Snøfall">${[[true, 'Snø på'], [false, 'Snø av']].map(([v, t]) => `<button data-act="snow" data-v="${v}" aria-pressed="${(s.snow !== false) === v}">${t}</button>`).join('')}</div>` : ''}</div>
 
     <div><h2>Etiketter</h2><div class="list">
       ${state.labels.map(l => `<button data-act="editLabel" data-id="${l.id}"><span class="chipic" style="background:${l.color};width:40px;height:40px">${icon(l.icon)}</span><span class="grow" style="font-weight:650${l.archived ? ';opacity:.6' : ''}">${esc(l.name)}${l.archived ? ' <span class="prog">Arkivert</span>' : ''}</span>${UI.right}</button>`).join('')}
@@ -628,7 +694,7 @@ function renderSettings() {
     <div class="card stack"><h2 style="margin:0">Faresone</h2>
       <button class="btn danger wide" data-act="wipeAll">${UI.trash} Slett alle data</button></div>
 
-    <p class="muted" style="text-align:center;font-size:14px;margin:0">${UI.shield.replace('class="ic"', 'class="ic" style="width:16px;height:16px;vertical-align:-3px"')} Lagring: ${persisted === true ? 'varig (nettleseren rydder ikke bort dataene)' : persisted === false ? 'vanlig – ta backup jevnlig' : 'sjekker …'}<br>Timer · versjon 3</p></div>`;
+    <p class="muted" style="text-align:center;font-size:14px;margin:0">${UI.shield.replace('class="ic"', 'class="ic" style="width:16px;height:16px;vertical-align:-3px"')} Lagring: ${persisted === true ? 'varig (nettleseren rydder ikke bort dataene)' : persisted === false ? 'vanlig – ta backup jevnlig' : 'sjekker …'}<br>Timer · versjon 4</p></div>`;
 }
 
 /* ========== Klokke ========== */
@@ -1349,6 +1415,8 @@ document.addEventListener('click', async e => {
     case 'editLabel': openLabel(state.labels.find(l => l.id === b.dataset.id)); break;
     case 'newLabel': openLabel(null); break;
     case 'theme': state.settings.theme = b.dataset.v; save(); setTheme(); render(); break;
+    case 'jul': state.settings.jul = b.dataset.v; save(); setTheme(); render(); break;
+    case 'snow': state.settings.snow = b.dataset.v === 'true'; save(); setTheme(); render(); break;
     case 'exportBackup': exportBackup(); break;
     case 'importBackup': $('#importFile').value = ''; $('#importFile').click(); break;
     case 'csv': exportCsv(b.dataset.scope); break;
@@ -1396,7 +1464,7 @@ document.addEventListener('submit', e => {
 window.addEventListener('online', () => scheduleSync(200));
 setInterval(() => { if (!document.hidden) scheduleSync(0); }, 60000);
 $('#importFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) importBackup(f); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!sheet.classList.contains('open')) render(); scheduleSync(200); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { setTheme(); if (!sheet.classList.contains('open')) render(); scheduleSync(200); } });
 
 /* ========== Oppstart ========== */
 load();
