@@ -1,5 +1,5 @@
 // Timer – enkel service worker: alt caches, så appen virker uten nett.
-const CACHE = 'timer-v4';
+const CACHE = 'timer-v5';
 const ASSETS = [
   './',
   './index.html',
