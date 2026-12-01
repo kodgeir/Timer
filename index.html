@@ -694,7 +694,7 @@ function renderSettings() {
     <div class="card stack"><h2 style="margin:0">Faresone</h2>
       <button class="btn danger wide" data-act="wipeAll">${UI.trash} Slett alle data</button></div>
 
-    <p class="muted" style="text-align:center;font-size:14px;margin:0">${UI.shield.replace('class="ic"', 'class="ic" style="width:16px;height:16px;vertical-align:-3px"')} Lagring: ${persisted === true ? 'varig (nettleseren rydder ikke bort dataene)' : persisted === false ? 'vanlig – ta backup jevnlig' : 'sjekker …'}<br>Timer · versjon 4</p></div>`;
+    <p class="muted" style="text-align:center;font-size:14px;margin:0">${UI.shield.replace('class="ic"', 'class="ic" style="width:16px;height:16px;vertical-align:-3px"')} Lagring: ${persisted === true ? 'varig (nettleseren rydder ikke bort dataene)' : persisted === false ? 'vanlig – ta backup jevnlig' : 'sjekker …'}<br>Timer · versjon 4.1</p></div>`;
 }
 
 /* ========== Klokke ========== */
@@ -1475,7 +1475,18 @@ window.addEventListener('hashchange', handleAuthRedirect);
 if (navigator.storage && navigator.storage.persist) {
   navigator.storage.persisted().then(p => p || navigator.storage.persist()).then(p => { window.__persisted = !!p; if (ui.tab === 'settings') render(); }).catch(() => { window.__persisted = false; });
 } else window.__persisted = false;
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  // Når en ny versjon tar over: last siden på nytt én gang, så oppdateringen vises med en gang
+  // (men ikke midt i redigering av en føring eller et notat).
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloaded || sheet.classList.contains('open')) return;
+    reloaded = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+}
 </script>
 </body>
 </html>
